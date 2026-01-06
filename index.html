@@ -1,0 +1,1454 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Beşi Bir Yerde</title>
+    <style>
+        :root {
+            --bg-gradient: radial-gradient(circle at top center, #2b32b2, #1488cc); /* Fallback */
+            --bg-main: #0f172a;
+            --surface-color: #1e293b;
+            --surface-border: #334155;
+            
+            --p1-color: #38bdf8; /* Sky Blue */
+            --p1-shadow: rgba(56, 189, 248, 0.4);
+            
+            --p2-color: #f472b6; /* Pink */
+            --p2-shadow: rgba(244, 114, 182, 0.4);
+            
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            
+            --grid-line: rgba(255, 255, 255, 0.1);
+            --grid-dot: rgba(255, 255, 255, 0.3);
+            
+            --accent: #6366f1; /* Indigo */
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            background-color: #050510;
+            background: linear-gradient(135deg, #050510 0%, #1a0b2e 50%, #050510 100%);
+            background-size: 170% 170%;
+            animation: gradientBG 34s ease-in-out infinite;
+            color: var(--text-main);
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            position: relative;
+        }
+
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        body::before {
+            content: "";
+            position: fixed;
+            inset: -40%;
+            background:
+                radial-gradient(circle at 18% 22%, rgba(56, 189, 248, 0.16), transparent 46%),
+                radial-gradient(circle at 82% 28%, rgba(244, 114, 182, 0.12), transparent 52%),
+                radial-gradient(circle at 50% 92%, rgba(99, 102, 241, 0.12), transparent 58%);
+            filter: blur(34px);
+            opacity: 0.8;
+            z-index: 0;
+            pointer-events: none;
+            animation: drift 42s ease-in-out infinite;
+        }
+
+        @keyframes drift {
+            0% { transform: translate3d(0, 0, 0) scale(1); }
+            50% { transform: translate3d(2.5%, -3%, 0) scale(1.05); }
+            100% { transform: translate3d(0, 0, 0) scale(1); }
+        }
+
+        /* Scanline Overlay */
+        body::after {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.16) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.04), rgba(0, 255, 0, 0.015), rgba(0, 0, 255, 0.04));
+            z-index: 2;
+            background-size: 100% 3px, 3px 100%;
+            pointer-events: none;
+            opacity: 0.38;
+        }
+
+        .game-container {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 500px;
+            gap: 20px;
+            animation: fadeIn 0.8s ease-out;
+        }
+
+        /* Canvas Background */
+        #noise-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 2;
+            opacity: 0.9;
+            pointer-events: none;
+            mix-blend-mode: normal;
+            filter: none;
+        }
+
+        .bg-sweep {
+            position: fixed;
+            inset: -40%;
+            z-index: 1;
+            pointer-events: none;
+            background:
+                linear-gradient(120deg, rgba(0, 0, 0, 0) 0%, rgba(56, 189, 248, 0.12) 35%, rgba(244, 114, 182, 0.10) 55%, rgba(0, 0, 0, 0) 78%),
+                radial-gradient(circle at 30% 35%, rgba(56, 189, 248, 0.10), transparent 55%),
+                radial-gradient(circle at 70% 55%, rgba(244, 114, 182, 0.08), transparent 58%);
+            filter: blur(22px);
+            opacity: 0.5;
+            animation: sweepMove 12s ease-in-out infinite;
+            mix-blend-mode: screen;
+            transform-origin: center;
+        }
+
+        @keyframes sweepMove {
+            0% { transform: translate3d(-6%, -4%, 0) rotate(-8deg) scale(1); }
+            50% { transform: translate3d(6%, 5%, 0) rotate(10deg) scale(1.02); }
+            100% { transform: translate3d(-6%, -4%, 0) rotate(-8deg) scale(1); }
+        }
+
+        .bg-grid {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0.12;
+            background-image:
+                linear-gradient(rgba(56, 189, 248, 0.06) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(56, 189, 248, 0.04) 1px, transparent 1px),
+                radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.06), transparent 62%);
+            background-size: 86px 86px, 86px 86px, 160% 160%;
+            background-position: 0 0, 0 0, 50% 50%;
+            transform: translateZ(0) scale(1.05);
+            transform-origin: center;
+            filter: blur(0.15px);
+            animation: gridDrift 140s linear infinite;
+            mix-blend-mode: overlay;
+        }
+
+        @keyframes gridDrift {
+            0% { background-position: 0 0, 0 0, 50% 50%; }
+            100% { background-position: 0 620px, 620px 0, 50% 54%; }
+        }
+
+        .bg-vignette {
+            position: fixed;
+            inset: 0;
+            z-index: 3;
+            pointer-events: none;
+            background:
+                radial-gradient(circle at 50% 45%, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.55) 70%, rgba(0, 0, 0, 0.82) 100%);
+            opacity: 0.45;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Header UI */
+        header {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            padding: 20px;
+            border: 1px solid transparent;
+            background:
+                linear-gradient(rgba(20, 16, 34, 0.58), rgba(20, 16, 34, 0.58)) padding-box,
+                linear-gradient(135deg, rgba(56, 189, 248, 0.7), rgba(244, 114, 182, 0.7)) border-box;
+            backdrop-filter: blur(12px);
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+            border-left: 4px solid var(--p1-color);
+            transition: border-left-color 0.3s ease, box-shadow 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: "";
+            position: absolute;
+            inset: -80px -40px auto -40px;
+            height: 160px;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0));
+            transform: rotate(-8deg);
+            opacity: 0.25;
+            pointer-events: none;
+        }
+
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            background: linear-gradient(135deg, #ffffff 0%, #cbd5e1 35%, rgba(56, 189, 248, 0.95) 70%, rgba(244, 114, 182, 0.95) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            position: relative;
+            filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.35));
+        }
+
+        h1::before,
+        h1::after {
+            content: attr(data-text);
+            position: absolute;
+            left: 0;
+            top: 0;
+            -webkit-text-fill-color: transparent;
+            -webkit-background-clip: text;
+            background: inherit;
+            opacity: 0.55;
+            pointer-events: none;
+        }
+
+        h1::before {
+            transform: translate(1px, 0);
+            text-shadow: -2px 0 rgba(0, 255, 255, 0.55);
+            clip-path: inset(0 0 55% 0);
+            animation: glitchTop 2.4s infinite linear alternate-reverse;
+        }
+
+        h1::after {
+            transform: translate(-1px, 0);
+            text-shadow: 2px 0 rgba(255, 0, 255, 0.45);
+            clip-path: inset(55% 0 0 0);
+            animation: glitchBottom 2.9s infinite linear alternate-reverse;
+        }
+
+        @keyframes glitchTop {
+            0% { clip-path: inset(0 0 65% 0); transform: translate(1px, 0); }
+            25% { clip-path: inset(0 0 50% 0); transform: translate(2px, -1px); }
+            50% { clip-path: inset(0 0 60% 0); transform: translate(0, 0); }
+            75% { clip-path: inset(0 0 45% 0); transform: translate(3px, 0); }
+            100% { clip-path: inset(0 0 70% 0); transform: translate(1px, 1px); }
+        }
+
+        @keyframes glitchBottom {
+            0% { clip-path: inset(55% 0 0 0); transform: translate(-1px, 0); }
+            25% { clip-path: inset(62% 0 0 0); transform: translate(-2px, 1px); }
+            50% { clip-path: inset(50% 0 0 0); transform: translate(0, 0); }
+            75% { clip-path: inset(58% 0 0 0); transform: translate(-3px, 0); }
+            100% { clip-path: inset(48% 0 0 0); transform: translate(-1px, -1px); }
+        }
+
+        .subtitle {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 2px;
+            font-weight: 500;
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 6px 12px;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            font-size: 0.85rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .turn-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--p1-color);
+            box-shadow: 0 0 10px var(--p1-color);
+            transition: background-color 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        /* Controls */
+        .controls-row {
+            display: flex;
+            gap: 10px;
+            width: 100%;
+            align-items: center;
+        }
+
+        .control-label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            letter-spacing: 0.08em;
+        }
+
+        select {
+            flex: 1;
+            appearance: none;
+            background-color: rgba(0, 0, 0, 0.28);
+            color: var(--text-main);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 10px center;
+        }
+        
+        select:hover {
+            border-color: rgba(255, 255, 255, 0.2);
+            background-color: rgba(0, 0, 0, 0.3);
+        }
+        
+        select:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        .btn-reset {
+            background:
+                linear-gradient(rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)) padding-box,
+                linear-gradient(135deg, rgba(56, 189, 248, 0.35), rgba(244, 114, 182, 0.25)) border-box;
+            color: var(--text-main);
+            border: 1px solid transparent;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .btn-reset:hover {
+            background: rgba(255, 255, 255, 0.1);
+            transform: translateY(-1px);
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25), 0 0 18px rgba(56, 189, 248, 0.12);
+        }
+        
+        .btn-reset:active {
+            transform: translateY(0);
+        }
+
+        /* Board */
+        .board-wrapper {
+            width: 100%;
+            aspect-ratio: 1;
+            position: relative;
+            border: 1px solid transparent;
+            background:
+                linear-gradient(rgba(15, 23, 42, 0.72), rgba(15, 23, 42, 0.72)) padding-box,
+                linear-gradient(135deg, rgba(56, 189, 248, 0.65), rgba(244, 114, 182, 0.55)) border-box;
+            border-radius: 12px;
+            box-shadow: 
+                0 20px 40px -5px rgba(0, 0, 0, 0.4),
+                0 0 0 1px rgba(255, 255, 255, 0.05),
+                0 0 38px rgba(56, 189, 248, 0.08),
+                0 0 44px rgba(244, 114, 182, 0.06);
+            padding: 10px;
+            overflow: hidden;
+        }
+
+        .board-wrapper::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background:
+                radial-gradient(circle at 25% 20%, rgba(56, 189, 248, 0.18), transparent 55%),
+                radial-gradient(circle at 75% 85%, rgba(244, 114, 182, 0.14), transparent 55%),
+                linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0));
+            opacity: 0.9;
+            pointer-events: none;
+            mix-blend-mode: screen;
+        }
+        
+        .board-wrapper.thinking {
+            cursor: wait;
+        }
+        .board-wrapper.thinking svg {
+            opacity: 0.9;
+            filter: grayscale(0.5);
+            transition: all 0.3s;
+        }
+
+        svg#gomoku-board {
+            width: 100%;
+            height: 100%;
+            display: block;
+            cursor: crosshair;
+        }
+
+        .grid-line {
+            stroke: var(--grid-line);
+            stroke-width: 1px;
+            vector-effect: non-scaling-stroke;
+        }
+        
+        .grid-border {
+            display: none; /* No heavy border */
+        }
+
+        .grid-text {
+            fill: var(--text-muted);
+            font-size: 8px;
+            font-weight: 500;
+            font-family: inherit;
+            text-anchor: middle;
+            dominant-baseline: middle;
+            opacity: 0.7;
+        }
+
+        .grid-dot {
+            fill: var(--grid-dot);
+        }
+
+        /* Pieces */
+        .piece {
+            transform-origin: center;
+            transform: scale(0); 
+            animation:
+                placePiece 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) forwards,
+                pieceFlicker 4.5s ease-in-out 0.8s infinite;
+            will-change: transform, opacity, filter;
+        }
+
+        @keyframes placePiece {
+            from { transform: scale(0); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        @keyframes pieceFlicker {
+            0% { opacity: 1; }
+            48% { opacity: 1; }
+            50% { opacity: 0.92; }
+            52% { opacity: 1; }
+            72% { opacity: 1; }
+            74% { opacity: 0.95; }
+            76% { opacity: 1; }
+            100% { opacity: 1; }
+        }
+
+        .piece.last-move {
+            animation:
+                placePiece 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) forwards,
+                lastPulse 1.25s ease-in-out infinite;
+        }
+
+        @keyframes lastPulse {
+            0% { opacity: 1; }
+            50% { opacity: 1; }
+            65% { opacity: 0.92; }
+            100% { opacity: 1; }
+        }
+        
+        .piece-p1 polygon {
+            stroke: rgba(224, 248, 255, 0.95);
+            stroke-width: 2;
+            vector-effect: non-scaling-stroke;
+        }
+        .piece-p1 circle {
+            vector-effect: non-scaling-stroke;
+        }
+
+        .piece-p2 rect {
+            stroke: rgba(255, 226, 241, 0.95);
+            stroke-width: 2;
+            vector-effect: non-scaling-stroke;
+        }
+        .piece-p2 line {
+            stroke: rgba(255, 226, 241, 0.95);
+            stroke-width: 2;
+            stroke-linecap: round;
+            vector-effect: non-scaling-stroke;
+        }
+
+        /* Win Line */
+        .win-line {
+            stroke: #fff;
+            stroke-width: 3;
+            stroke-linecap: round;
+            filter: drop-shadow(0 0 4px rgba(255,255,255,0.5));
+            stroke-dasharray: 1000;
+            stroke-dashoffset: 1000;
+            animation: dash 0.8s ease-out forwards;
+        }
+
+        @keyframes dash {
+            to { stroke-dashoffset: 0; }
+        }
+
+        /* Hover Effect */
+        .cell-hover {
+            fill: transparent;
+            transition: fill 0.1s;
+        }
+        
+        @media (hover: hover) {
+            .cell-hover:hover {
+                fill: rgba(255, 255, 255, 0.03);
+            }
+        }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .modal-content {
+            border: 1px solid transparent;
+            background:
+                linear-gradient(rgba(20, 16, 34, 0.86), rgba(20, 16, 34, 0.86)) padding-box,
+                linear-gradient(135deg, rgba(56, 189, 248, 0.55), rgba(244, 114, 182, 0.55)) border-box;
+            padding: 30px 40px;
+            text-align: center;
+            border-radius: 20px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            transform: scale(0.95) translateY(10px);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            max-width: 90%;
+            width: 320px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .modal-content::before {
+            content: "";
+            position: absolute;
+            inset: -60px -40px auto -40px;
+            height: 160px;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0));
+            transform: rotate(-10deg);
+            opacity: 0.25;
+            pointer-events: none;
+        }
+
+        .modal-overlay.active .modal-content {
+            transform: scale(1) translateY(0);
+        }
+
+        .modal-title {
+            font-size: 1.8rem;
+            margin-bottom: 8px;
+            font-weight: 800;
+            color: #fff;
+        }
+
+        .modal-message {
+            font-size: 1.15rem;
+            color: var(--text-muted);
+            margin-bottom: 25px;
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+
+        .btn-primary:hover {
+            background: #4f46e5;
+            transform: translateY(-1px);
+        }
+        
+        .btn-primary:active {
+            transform: translateY(1px);
+        }
+
+        /* Last Move Pulse Animation */
+        @keyframes pulse-ring-strong {
+            0% { transform: scale(0.8); opacity: 0; stroke-width: 0; }
+            50% { opacity: 1; stroke-width: 3px; }
+            100% { transform: scale(1.4); opacity: 0; stroke-width: 0; }
+        }
+
+        @keyframes piece-heartbeat {
+            0% { transform: scale(1); }
+            15% { transform: scale(1.12); }
+            30% { transform: scale(1); }
+            45% { transform: scale(1.12); }
+            60% { transform: scale(1); }
+            100% { transform: scale(1); }
+        }
+
+        .piece.last-move .last-mark {
+            transform-origin: center;
+            transform-box: fill-box;
+            animation: pulse-ring-strong 2s cubic-bezier(0.25, 0.46, 0.45, 0.94) infinite;
+        }
+
+        .piece.last-move .piece-inner {
+            /* Inline transform-origin is used */
+            animation: piece-heartbeat 2s ease-in-out infinite;
+        }
+
+    </style>
+</head>
+<body>
+    <canvas id="noise-canvas"></canvas>
+    <div class="bg-grid"></div>
+    <div class="bg-sweep"></div>
+    <div class="bg-vignette"></div>
+    <div class="game-container">
+        <header>
+            <div class="header-top">
+                <div>
+                    <h1 data-text="BEŞİ BİR YERDE">BEŞİ BİR YERDE</h1>
+                </div>
+                <div class="status-badge">
+                    <div class="turn-dot" id="turn-dot"></div>
+                    <span id="turn-text">OYUNCU 1</span>
+                </div>
+            </div>
+            
+            <div class="controls-row">
+                <label class="control-label" for="mode-select">MOD:</label>
+                <select id="mode-select" onchange="game.changeMode(this.value)">
+                    <option value="pvp">2 OYUNCU (PvP)</option>
+                    <option value="easy">BİLGİSAYAR (KOLAY)</option>
+                    <option value="medium" selected>BİLGİSAYAR (ORTA)</option>
+                    <option value="hard">BİLGİSAYAR (ZOR)</option>
+                </select>
+                <button class="btn-reset" onclick="game.resetGame()">SIFIRLA</button>
+            </div>
+        </header>
+
+        <div class="board-wrapper">
+            <!-- SVG Board (640x640 to include margin for coordinates) -->
+            <svg id="gomoku-board" viewBox="-20 -20 640 640" preserveAspectRatio="xMidYMid meet">
+                <defs>
+                    <filter id="glow-heavy" x="-50%" y="-50%" width="200%" height="200%">
+                        <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+                        <feMerge>
+                            <feMergeNode in="coloredBlur"/>
+                            <feMergeNode in="SourceGraphic"/>
+                        </feMerge>
+                    </filter>
+
+                    <filter id="glow-p1" x="-80%" y="-80%" width="260%" height="260%">
+                        <feDropShadow dx="0" dy="0" stdDeviation="1.8" flood-color="#38bdf8" flood-opacity="0.9"/>
+                        <feDropShadow dx="0" dy="0" stdDeviation="6" flood-color="#38bdf8" flood-opacity="0.35"/>
+                    </filter>
+                    <filter id="glow-p2" x="-80%" y="-80%" width="260%" height="260%">
+                        <feDropShadow dx="0" dy="0" stdDeviation="1.8" flood-color="#f472b6" flood-opacity="0.9"/>
+                        <feDropShadow dx="0" dy="0" stdDeviation="6" flood-color="#f472b6" flood-opacity="0.35"/>
+                    </filter>
+                    <filter id="glow-p1-strong" x="-110%" y="-110%" width="320%" height="320%">
+                        <feDropShadow dx="0" dy="0" stdDeviation="3.2" flood-color="#38bdf8" flood-opacity="1"/>
+                        <feDropShadow dx="0" dy="0" stdDeviation="12" flood-color="#38bdf8" flood-opacity="0.7"/>
+                    </filter>
+                    <filter id="glow-p2-strong" x="-110%" y="-110%" width="320%" height="320%">
+                        <feDropShadow dx="0" dy="0" stdDeviation="3.2" flood-color="#f472b6" flood-opacity="1"/>
+                        <feDropShadow dx="0" dy="0" stdDeviation="12" flood-color="#f472b6" flood-opacity="0.7"/>
+                    </filter>
+
+                    <linearGradient id="p1Fill" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#bff1ff"/>
+                        <stop offset="45%" stop-color="#38bdf8"/>
+                        <stop offset="100%" stop-color="#0ea5e9"/>
+                    </linearGradient>
+                    <radialGradient id="p1Core" cx="35%" cy="30%" r="75%">
+                        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/>
+                        <stop offset="40%" stop-color="#38bdf8" stop-opacity="0.9"/>
+                        <stop offset="100%" stop-color="#0b3a53" stop-opacity="0.9"/>
+                    </radialGradient>
+
+                    <linearGradient id="p2Fill" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#ffd1ec"/>
+                        <stop offset="45%" stop-color="#f472b6"/>
+                        <stop offset="100%" stop-color="#db2777"/>
+                    </linearGradient>
+                    <radialGradient id="p2Core" cx="35%" cy="30%" r="75%">
+                        <stop offset="0%" stop-color="#ffffff" stop-opacity="0.85"/>
+                        <stop offset="45%" stop-color="#f472b6" stop-opacity="0.85"/>
+                        <stop offset="100%" stop-color="#4a0a2b" stop-opacity="0.9"/>
+                    </radialGradient>
+                </defs>
+                
+                <!-- Coordinates -->
+                <g id="coords-layer"></g>
+
+                <!-- Grid Group -->
+                <g id="grid-layer"></g>
+                
+                <!-- Pieces Group -->
+                <g id="pieces-layer"></g>
+                
+                <!-- Interaction Layer -->
+                <g id="interaction-layer"></g>
+                
+                <!-- Win Line Layer -->
+                <g id="win-layer"></g>
+            </svg>
+        </div>
+    </div>
+
+    <!-- Win Modal -->
+    <div class="modal-overlay" id="win-modal">
+        <div class="modal-content">
+            <div class="modal-title" id="winner-title">HACKED</div>
+            <p id="winner-message" class="modal-message">OYUNCU 1 KAZANDI</p>
+            <button class="btn-primary" onclick="game.resetGame()">SİSTEMİ YENİLE</button>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            const canvas = document.getElementById('noise-canvas');
+            const ctx = canvas.getContext('2d');
+
+            const noise = document.createElement('canvas');
+            const nctx = noise.getContext('2d', { willReadFrequently: true });
+
+            let width = 0;
+            let height = 0;
+            let dpr = 1;
+            let noiseData = null;
+            let noiseBuf = null;
+            let particles = [];
+
+            const resize = () => {
+                dpr = Math.min(window.devicePixelRatio || 1, 2);
+                width = window.innerWidth;
+                height = window.innerHeight;
+
+                canvas.width = Math.floor(width * dpr);
+                canvas.height = Math.floor(height * dpr);
+                canvas.style.width = `${width}px`;
+                canvas.style.height = `${height}px`;
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                const nw = Math.max(220, Math.floor(width / 4));
+                const nh = Math.max(140, Math.floor(height / 4));
+                noise.width = nw;
+                noise.height = nh;
+                noiseData = nctx.createImageData(nw, nh);
+                noiseBuf = new Uint32Array(noiseData.data.buffer);
+
+                const targetCount = Math.min(42, Math.max(22, Math.floor((width * height) / 60000)));
+                particles = Array.from({ length: targetCount }, () => {
+                    const isCyan = Math.random() > 0.45;
+                    const speed = 10 + Math.random() * 22;
+                    const angle = Math.random() * Math.PI * 2;
+                    return {
+                        x: Math.random() * width,
+                        y: Math.random() * height,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        r: 18 + Math.random() * 32,
+                        a: 0.04 + Math.random() * 0.05,
+                        hue: isCyan ? 196 : 324,
+                    };
+                });
+            };
+            window.addEventListener('resize', resize);
+            resize();
+
+            let lastNoiseTs = 0;
+            const fillNoise = () => {
+                const len = noiseBuf.length;
+                for (let i = 0; i < len; i++) {
+                    const v = (Math.random() * 255) | 0;
+                    const a = 10 + ((Math.random() * 10) | 0);
+                    noiseBuf[i] = (a << 24) | (v << 16) | (v << 8) | v;
+                }
+                nctx.putImageData(noiseData, 0, 0);
+            };
+
+            let nextGlitchAt = 0;
+            let lastTs = 0;
+            const frame = (ts) => {
+                const dt = lastTs ? Math.min(0.05, (ts - lastTs) / 1000) : 0.016;
+                lastTs = ts;
+                ctx.clearRect(0, 0, width, height);
+
+                if (ts - lastNoiseTs > 90) {
+                    fillNoise();
+                    lastNoiseTs = ts;
+                }
+
+                const ox = Math.sin(ts * 0.00055) * 22;
+                const oy = Math.cos(ts * 0.0007) * 18;
+
+                const bg1x = (width * 0.5) + Math.sin(ts * 0.00018) * (width * 0.18);
+                const bg1y = (height * 0.5) + Math.cos(ts * 0.00014) * (height * 0.16);
+                const bg2x = (width * 0.5) + Math.cos(ts * 0.00022) * (width * 0.2);
+                const bg2y = (height * 0.5) + Math.sin(ts * 0.00017) * (height * 0.18);
+
+                ctx.globalCompositeOperation = 'screen';
+                let g1 = ctx.createRadialGradient(bg1x, bg1y, 0, bg1x, bg1y, Math.max(width, height) * 0.85);
+                g1.addColorStop(0, 'rgba(56, 189, 248, 0.16)');
+                g1.addColorStop(1, 'rgba(56, 189, 248, 0)');
+                ctx.fillStyle = g1;
+                ctx.fillRect(0, 0, width, height);
+
+                let g2 = ctx.createRadialGradient(bg2x, bg2y, 0, bg2x, bg2y, Math.max(width, height) * 0.9);
+                g2.addColorStop(0, 'rgba(244, 114, 182, 0.12)');
+                g2.addColorStop(1, 'rgba(244, 114, 182, 0)');
+                ctx.fillStyle = g2;
+                ctx.fillRect(0, 0, width, height);
+
+                ctx.globalCompositeOperation = 'overlay';
+                ctx.globalAlpha = 0.34;
+                ctx.drawImage(noise, ox, oy, width, height);
+
+                ctx.globalCompositeOperation = 'screen';
+                ctx.globalAlpha = 0.08;
+                ctx.drawImage(noise, -ox * 0.6, -oy * 0.6, width, height);
+
+                const sweepY = ((ts * 0.03) % (height + 320)) - 160;
+                const sweep = ctx.createLinearGradient(0, sweepY, 0, sweepY + 240);
+                sweep.addColorStop(0, 'rgba(0, 0, 0, 0)');
+                sweep.addColorStop(0.46, 'rgba(56, 189, 248, 0.06)');
+                sweep.addColorStop(0.54, 'rgba(244, 114, 182, 0.05)');
+                sweep.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.globalCompositeOperation = 'screen';
+                ctx.globalAlpha = 1;
+                ctx.fillStyle = sweep;
+                ctx.fillRect(0, sweepY, width, 240);
+
+                ctx.globalCompositeOperation = 'screen';
+                ctx.globalAlpha = 0.06;
+                for (let i = 0; i < 2; i++) {
+                    const y = Math.random() * height;
+                    ctx.fillStyle = Math.random() > 0.5 ? 'rgba(56, 189, 248, 0.12)' : 'rgba(244, 114, 182, 0.11)';
+                    ctx.fillRect(0, y, width, 1);
+                }
+
+                if (ts > nextGlitchAt) {
+                    nextGlitchAt = ts + 3200 + Math.random() * 5200;
+                    const slices = 1 + Math.floor(Math.random() * 3);
+                    for (let i = 0; i < slices; i++) {
+                        const sy = Math.random() * height;
+                        const sh = 2 + Math.random() * 10;
+                        const dx = (Math.random() * 2 - 1) * 26;
+                        ctx.globalAlpha = 0.16;
+                        ctx.drawImage(noise, 0, sy, width, sh, dx, sy, width, sh);
+                    }
+                }
+
+                ctx.globalCompositeOperation = 'screen';
+                for (const p of particles) {
+                    p.x += p.vx * dt;
+                    p.y += p.vy * dt;
+                    if (p.x < -80) p.x = width + 80;
+                    if (p.x > width + 80) p.x = -80;
+                    if (p.y < -80) p.y = height + 80;
+                    if (p.y > height + 80) p.y = -80;
+
+                    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+                    g.addColorStop(0, `hsla(${p.hue}, 95%, 70%, ${p.a})`);
+                    g.addColorStop(1, `hsla(${p.hue}, 95%, 40%, 0)`);
+                    ctx.fillStyle = g;
+                    ctx.fillRect(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
+                }
+
+                ctx.globalAlpha = 1;
+                ctx.globalCompositeOperation = 'source-over';
+                requestAnimationFrame(frame);
+            };
+
+            requestAnimationFrame(frame);
+        })();
+
+        class NeonGomoku {
+            constructor() {
+                this.boardSize = 15;
+                // Board visual constants
+                this.viewBoxSize = 600;
+                this.cellSize = this.viewBoxSize / this.boardSize; 
+                this.padding = this.cellSize / 2;
+                
+                this.board = [];
+                this.currentPlayer = 1; // 1: Human/P1 (Cyan), 2: Human/AI (Magenta)
+                this.gameActive = true;
+                this.moveCount = 0;
+                this.mode = 'medium'; // pvp, easy, medium, hard
+                this.isComputerTurn = false;
+                this.lastMoveEl = null;
+                this.lastMovePulseRaf = null;
+                
+                // DOM Elements
+                this.svgGrid = document.getElementById('grid-layer');
+                this.svgCoords = document.getElementById('coords-layer');
+                this.svgPieces = document.getElementById('pieces-layer');
+                this.svgInteraction = document.getElementById('interaction-layer');
+                this.svgWin = document.getElementById('win-layer');
+                this.modal = document.getElementById('win-modal');
+                this.turnText = document.getElementById('turn-text');
+                this.turnDot = document.getElementById('turn-dot');
+                this.header = document.querySelector('header');
+                this.boardWrapper = document.querySelector('.board-wrapper');
+
+                this.init();
+            }
+
+            init() {
+                this.drawBoardGraphics();
+                this.createInteractionLayer();
+                this.resetGame();
+            }
+
+            resetBoardState() {
+                this.board = Array(this.boardSize).fill(null).map(() => Array(this.boardSize).fill(0));
+            }
+
+            drawBoardGraphics() {
+                // 1. Coordinates
+                let coordsHtml = '';
+                const letters = "ABCDEFGHIJKLMNO";
+                for(let i=0; i<this.boardSize; i++) {
+                    const pos = i * this.cellSize + this.padding;
+                    // Top numbers
+                    coordsHtml += `<text x="${pos}" y="-8" class="grid-text">${i+1}</text>`;
+                    // Left letters
+                    coordsHtml += `<text x="-8" y="${pos}" class="grid-text">${letters[i]}</text>`;
+                }
+                this.svgCoords.innerHTML = coordsHtml;
+
+                // 2. Grid
+                let gridHtml = '';
+                // Border rect
+                gridHtml += `<rect x="0" y="0" width="${this.viewBoxSize}" height="${this.viewBoxSize}" class="grid-border" />`;
+                
+                // Lines
+                for (let i = 0; i < this.boardSize; i++) {
+                    const pos = i * this.cellSize + this.padding;
+                    // Vertical
+                    gridHtml += `<line x1="${pos}" y1="0" x2="${pos}" y2="${this.viewBoxSize}" class="grid-line" />`;
+                    // Horizontal
+                    gridHtml += `<line x1="0" y1="${pos}" x2="${this.viewBoxSize}" y2="${pos}" class="grid-line" />`;
+                }
+
+                // Star points (Hoshi)
+                const stars = [3, 7, 11];
+                stars.forEach(r => {
+                    stars.forEach(c => {
+                        const cx = c * this.cellSize + this.padding;
+                        const cy = r * this.cellSize + this.padding;
+                        gridHtml += `<circle cx="${cx}" cy="${cy}" r="3" class="grid-dot" />`;
+                    });
+                });
+
+                this.svgGrid.innerHTML = gridHtml;
+            }
+
+            createInteractionLayer() {
+                let html = '';
+                for (let r = 0; r < this.boardSize; r++) {
+                    for (let c = 0; c < this.boardSize; c++) {
+                        const x = c * this.cellSize;
+                        const y = r * this.cellSize;
+                        html += `<rect x="${x}" y="${y}" width="${this.cellSize}" height="${this.cellSize}" 
+                                  class="cell-hover" 
+                                  onclick="game.handleClick(${r}, ${c})" />`;
+                    }
+                }
+                this.svgInteraction.innerHTML = html;
+            }
+
+            changeMode(newMode) {
+                this.mode = newMode;
+                this.resetGame();
+            }
+
+            resetGame() {
+                this.resetBoardState();
+                this.svgPieces.innerHTML = '';
+                this.svgWin.innerHTML = '';
+                this.currentPlayer = 1;
+                this.gameActive = true;
+                this.moveCount = 0;
+                this.isComputerTurn = false;
+                this.lastMoveEl = null;
+                this.modal.classList.remove('active');
+                this.boardWrapper.classList.remove('thinking');
+                this.updateUI();
+            }
+
+            handleClick(r, c) {
+                if (!this.gameActive || this.isComputerTurn || this.board[r][c] !== 0) return;
+                
+                this.makeMove(r, c);
+
+                // If game still active and it's vs Computer, trigger computer
+                if (this.gameActive && this.mode !== 'pvp') {
+                    this.isComputerTurn = true;
+                    this.boardWrapper.classList.add('thinking');
+                    this.updateUI();
+                    
+                    // Small delay for realism
+                    setTimeout(() => {
+                        this.makeComputerMove();
+                    }, 500);
+                }
+            }
+
+            makeMove(r, c) {
+                this.board[r][c] = this.currentPlayer;
+                this.moveCount++;
+                this.addPieceToSVG(r, c, this.currentPlayer);
+
+                const winInfo = this.checkWin(r, c, this.currentPlayer);
+                
+                if (winInfo) {
+                    this.gameActive = false;
+                    this.drawWinLine(winInfo);
+                    setTimeout(() => this.showWinModal(this.currentPlayer), 800);
+                } else if (this.moveCount === this.boardSize * this.boardSize) {
+                    this.gameActive = false;
+                    setTimeout(() => this.showWinModal(0), 500);
+                } else {
+                    this.currentPlayer = this.currentPlayer === 1 ? 2 : 1;
+                    this.updateUI();
+                }
+            }
+
+            addPieceToSVG(r, c, player) {
+                const cx = c * this.cellSize + this.padding;
+                const cy = r * this.cellSize + this.padding;
+                const size = this.cellSize * 0.4;
+                
+                let pieceHtml = '';
+                
+                if (player === 1) {
+                    const hexPoints = [];
+                    for (let i = 0; i < 6; i++) {
+                        const angle = i * 60 * Math.PI / 180;
+                        hexPoints.push(`${cx + size * Math.cos(angle)},${cy + size * Math.sin(angle)}`);
+                    }
+
+                    const inner = [];
+                    const innerSize = size * 0.78;
+                    for (let i = 0; i < 6; i++) {
+                        const angle = i * 60 * Math.PI / 180;
+                        inner.push(`${cx + innerSize * Math.cos(angle)},${cy + innerSize * Math.sin(angle)}`);
+                    }
+
+                    pieceHtml = `
+                        <g class="piece piece-p1 last-move" filter="url(#glow-p1-strong)" transform-origin="${cx} ${cy}" data-player="1">
+                            <circle class="last-mark" cx="${cx}" cy="${cy}" r="${(size * 0.92).toFixed(2)}" fill="rgba(56,189,248,0.16)" opacity="0.18"></circle>
+                            <circle class="last-mark" cx="${cx}" cy="${cy}" r="${(size * 0.72).toFixed(2)}" fill="none" stroke="rgba(56,189,248,0.8)" stroke-width="2.6" opacity="0.72"></circle>
+                            <circle class="last-mark" cx="${cx}" cy="${cy}" r="${(size * 0.66).toFixed(2)}" fill="none" stroke="rgba(255,255,255,0.88)" stroke-width="2" opacity="0.8"></circle>
+                            <g class="piece-inner" transform-origin="${cx} ${cy}">
+                                <polygon points="${hexPoints.join(' ')}" fill="url(#p1Fill)" opacity="0.98" />
+                                <polygon points="${inner.join(' ')}" fill="rgba(0,0,0,0.22)" opacity="0.75" />
+                                <circle cx="${cx}" cy="${cy}" r="${size * 0.36}" fill="url(#p1Core)" stroke="rgba(255,255,255,0.22)" stroke-width="1" />
+                                <circle cx="${cx}" cy="${cy}" r="${size * 0.48}" fill="none" stroke="rgba(56,189,248,0.55)" stroke-width="1" opacity="0.55" />
+                                <circle cx="${cx - size * 0.14}" cy="${cy - size * 0.16}" r="${size * 0.12}" fill="rgba(255,255,255,0.22)" opacity="0.9" />
+                            </g>
+                        </g>
+                    `;
+                } else {
+                    const s = size * 0.84;
+                    const inset = s * 0.12;
+                    pieceHtml = `
+                        <g class="piece piece-p2 last-move" filter="url(#glow-p2-strong)" transform-origin="${cx} ${cy}" data-player="2">
+                            <circle class="last-mark" cx="${cx}" cy="${cy}" r="${(size * 0.92).toFixed(2)}" fill="rgba(244,114,182,0.14)" opacity="0.17"></circle>
+                            <circle class="last-mark" cx="${cx}" cy="${cy}" r="${(size * 0.72).toFixed(2)}" fill="none" stroke="rgba(244,114,182,0.78)" stroke-width="2.6" opacity="0.7"></circle>
+                            <circle class="last-mark" cx="${cx}" cy="${cy}" r="${(size * 0.66).toFixed(2)}" fill="none" stroke="rgba(255,255,255,0.86)" stroke-width="2" opacity="0.78"></circle>
+                            <g class="piece-inner" transform-origin="${cx} ${cy}">
+                                <rect x="${cx - s}" y="${cy - s}" width="${s * 2}" height="${s * 2}" rx="3" fill="url(#p2Fill)" opacity="0.96" />
+                                <rect x="${cx - s + inset}" y="${cy - s + inset}" width="${(s - inset) * 2}" height="${(s - inset) * 2}" rx="2.5" fill="rgba(0,0,0,0.22)" opacity="0.75" />
+                                <circle cx="${cx}" cy="${cy}" r="${size * 0.32}" fill="url(#p2Core)" opacity="0.9" />
+                                <line x1="${cx - s * 0.62}" y1="${cy - s * 0.62}" x2="${cx + s * 0.62}" y2="${cy + s * 0.62}" stroke-width="2.2" />
+                                <line x1="${cx + s * 0.62}" y1="${cy - s * 0.62}" x2="${cx - s * 0.62}" y2="${cy + s * 0.62}" stroke-width="2.2" />
+                                <circle cx="${cx - s * 0.22}" cy="${cy - s * 0.26}" r="${size * 0.1}" fill="rgba(255,255,255,0.18)" opacity="0.9" />
+                            </g>
+                        </g>
+                    `;
+                }
+                const prev = this.svgPieces.querySelector('.last-move');
+                if (prev) {
+                    prev.classList.remove('last-move');
+                    prev.querySelectorAll('.last-mark').forEach((el) => el.remove());
+                    const prevPlayer = prev.getAttribute('data-player');
+                    prev.setAttribute('filter', prevPlayer === '1' ? 'url(#glow-p1)' : 'url(#glow-p2)');
+                }
+
+                this.svgPieces.insertAdjacentHTML('beforeend', pieceHtml);
+                this.lastMoveEl = this.svgPieces.lastElementChild;
+            }
+
+            updateUI() {
+                const isP1 = this.currentPlayer === 1;
+                const color = isP1 ? "var(--p1-color)" : "var(--p2-color)";
+                
+                this.turnDot.style.background = color;
+                this.turnDot.style.boxShadow = `0 0 10px ${color}`;
+                this.header.style.borderLeftColor = color;
+                
+                if (this.mode === 'pvp') {
+                    this.turnText.innerText = isP1 ? "SIRA: OYUNCU 1" : "SIRA: OYUNCU 2";
+                } else {
+                    if (isP1) {
+                        this.turnText.innerText = "SIRA: SENDE";
+                    } else {
+                        this.turnText.innerText = "SIRA: CPU";
+                    }
+                }
+                this.turnText.style.color = color;
+            }
+
+            // --- AI LOGIC ---
+
+            makeComputerMove() {
+                let r, c;
+                
+                if (this.mode === 'easy') {
+                    [r, c] = this.getEasyMove();
+                } else if (this.mode === 'medium') {
+                    [r, c] = this.getMediumMove();
+                } else {
+                    [r, c] = this.getHardMove();
+                }
+
+                if (r !== undefined && r !== null) {
+                    this.makeMove(r, c);
+                }
+                
+                this.isComputerTurn = false;
+                this.boardWrapper.classList.remove('thinking');
+                this.updateUI();
+            }
+
+            getEasyMove() {
+                // Easy Mode: "The Distracted Beginner"
+                // 1. Always take a win if available.
+                let winMove = this.findWinningMove(2);
+                if(winMove) return winMove;
+
+                // 2. Block immediate defeat (Opponent has 4) - 50% chance to notice
+                if (Math.random() > 0.5) {
+                    let blockMove = this.findWinningMove(1);
+                    if(blockMove) return blockMove;
+                }
+
+                // 3. Mix of strategies
+                // 30% chance to play smartly (try to build)
+                // 70% chance to just play near other pieces (random neighbor)
+                if (Math.random() < 0.3) {
+                     return this.getBestHeuristicMove(0.1);
+                } else {
+                     return this.getRandomNeighborMove();
+                }
+            }
+
+            getMediumMove() {
+                // Medium Mode: "The Casual Player"
+                // 1. Win immediately.
+                let winMove = this.findWinningMove(2);
+                if(winMove) return winMove;
+
+                // 2. Block immediate defeat.
+                // 80% chance to block
+                if (Math.random() > 0.2) { 
+                    let blockMove = this.findWinningMove(1);
+                    if(blockMove) return blockMove;
+                }
+
+                // 3. Balanced play but leans towards attack.
+                return this.getBestHeuristicMove(0.5);
+            }
+
+            getRandomNeighborMove() {
+                let candidates = [];
+                for(let r=0; r<this.boardSize; r++){
+                    for(let c=0; c<this.boardSize; c++){
+                        if(this.board[r][c] === 0 && this.hasNeighbor(r, c, 2)) {
+                            candidates.push([r, c]);
+                        }
+                    }
+                }
+                if (candidates.length > 0) {
+                    return candidates[Math.floor(Math.random() * candidates.length)];
+                }
+                return this.getRandomMove();
+            }
+
+            getHardMove() {
+                // Hard Mode:
+                // 1. Can AI win immediately?
+                let winMove = this.findWinningMove(2);
+                if(winMove) return winMove;
+
+                // 2. Must AI block Player win immediately?
+                let blockMove = this.findWinningMove(1);
+                if(blockMove) return blockMove;
+
+                // 3. Heuristic move with high defense
+                return this.getBestHeuristicMove(1.2); // Defense weight 1.2
+            }
+
+            getRandomMove() {
+                // Find all empty cells
+                let empty = [];
+                for(let i=0; i<this.boardSize; i++) {
+                    for(let j=0; j<this.boardSize; j++) {
+                        if(this.board[i][j] === 0) empty.push([i, j]);
+                    }
+                }
+                if(empty.length === 0) return [null, null];
+                return empty[Math.floor(Math.random() * empty.length)];
+            }
+
+            findWinningMove(player) {
+                for(let r=0; r<this.boardSize; r++){
+                    for(let c=0; c<this.boardSize; c++){
+                        if(this.board[r][c] === 0) {
+                            // Try move
+                            this.board[r][c] = player;
+                            const winning = this.checkWin(r, c, player);
+                            this.board[r][c] = 0; // undo
+                            
+                            if(winning) return [r, c];
+                        }
+                    }
+                }
+                return null;
+            }
+
+            getBestHeuristicMove(defenseWeight) {
+                let bestScore = -Infinity;
+                let bestMoves = [];
+
+                // Optimization: only check cells that have a neighbor within distance 2
+                // or center if board empty
+                if (this.moveCount === 0) return [7, 7];
+
+                for(let r=0; r<this.boardSize; r++){
+                    for(let c=0; c<this.boardSize; c++){
+                        if(this.board[r][c] !== 0) continue;
+
+                        if (!this.hasNeighbor(r, c, 2)) continue;
+
+                        let score = 0;
+                        
+                        // Attack Score (AI's perspective - Player 2)
+                        score += this.evaluatePosition(r, c, 2);
+                        
+                        // Defense Score (Block Player 1)
+                        let defenseScore = this.evaluatePosition(r, c, 1);
+                        
+                        // Apply weight
+                        score += defenseScore * defenseWeight;
+
+                        if(score > bestScore) {
+                            bestScore = score;
+                            bestMoves = [[r, c]];
+                        } else if(score === bestScore) {
+                            bestMoves.push([r, c]);
+                        }
+                    }
+                }
+                
+                if (bestMoves.length > 0) {
+                    return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+                }
+                return this.getRandomMove();
+            }
+
+            hasNeighbor(r, c, dist) {
+                for(let i=r-dist; i<=r+dist; i++) {
+                    for(let j=c-dist; j<=c+dist; j++) {
+                        if(i>=0 && i<this.boardSize && j>=0 && j<this.boardSize) {
+                            if(this.board[i][j] !== 0) return true;
+                        }
+                    }
+                }
+                return false;
+            }
+
+            // A simplified heuristic evaluator for a specific empty cell
+            evaluatePosition(r, c, player) {
+                let score = 0;
+                const directions = [[0,1], [1,0], [1,1], [1,-1]];
+                
+                this.board[r][c] = player; // Temporarily place piece
+
+                for(let d of directions) {
+                    let count = 1;
+                    let blockedEnds = 0;
+                    
+                    // Check forward
+                    let i = 1;
+                    while(true) {
+                        let nr = r + d[0]*i;
+                        let nc = c + d[1]*i;
+                        if(nr < 0 || nr >= this.boardSize || nc < 0 || nc >= this.boardSize) {
+                            blockedEnds++; break;
+                        }
+                        if(this.board[nr][nc] === player) count++;
+                        else if(this.board[nr][nc] !== 0) { blockedEnds++; break; }
+                        else break; // empty
+                        i++;
+                    }
+
+                    // Check backward
+                    i = 1;
+                    while(true) {
+                        let nr = r - d[0]*i;
+                        let nc = c - d[1]*i;
+                        if(nr < 0 || nr >= this.boardSize || nc < 0 || nc >= this.boardSize) {
+                            blockedEnds++; break;
+                        }
+                        if(this.board[nr][nc] === player) count++;
+                        else if(this.board[nr][nc] !== 0) { blockedEnds++; break; }
+                        else break; // empty
+                        i++;
+                    }
+
+                    // Scoring
+                    if (count >= 5) score += 100000;
+                    else if (count === 4) {
+                        if (blockedEnds === 0) score += 10000; // Open 4 (Win next)
+                        else if (blockedEnds === 1) score += 1000; // Blocked 4
+                    }
+                    else if (count === 3) {
+                        if (blockedEnds === 0) score += 500; // Open 3
+                        else if (blockedEnds === 1) score += 50; 
+                    }
+                    else if (count === 2) {
+                        if (blockedEnds === 0) score += 10;
+                    }
+                }
+
+                this.board[r][c] = 0; // Remove temporary piece
+                return score;
+            }
+
+            // --- WIN CHECK ---
+            checkWin(r, c, player) {
+                const directions = [[0, 1], [1, 0], [1, 1], [1, -1]];
+                for (let d of directions) {
+                    let count = 1;
+                    let winningCells = [[r, c]];
+                    
+                    // Forward
+                    for (let i = 1; i < 5; i++) {
+                        const nr = r + d[0] * i;
+                        const nc = c + d[1] * i;
+                        if (nr >= 0 && nr < this.boardSize && nc >= 0 && nc < this.boardSize && this.board[nr][nc] === player) {
+                            count++;
+                            winningCells.push([nr, nc]);
+                        } else break;
+                    }
+                    // Backward
+                    for (let i = 1; i < 5; i++) {
+                        const nr = r - d[0] * i;
+                        const nc = c - d[1] * i;
+                        if (nr >= 0 && nr < this.boardSize && nc >= 0 && nc < this.boardSize && this.board[nr][nc] === player) {
+                            count++;
+                            winningCells.push([nr, nc]);
+                        } else break;
+                    }
+
+                    if (count >= 5) return winningCells;
+                }
+                return null;
+            }
+
+            drawWinLine(cells) {
+                // Find min/max for line drawing
+                cells.sort((a, b) => (a[0] === b[0] ? a[1] - b[1] : a[0] - b[0]));
+                const startR = cells[0][0], startC = cells[0][1];
+                const endR = cells[cells.length-1][0], endC = cells[cells.length-1][1];
+
+                const x1 = startC * this.cellSize + this.padding;
+                const y1 = startR * this.cellSize + this.padding;
+                const x2 = endC * this.cellSize + this.padding;
+                const y2 = endR * this.cellSize + this.padding;
+
+                this.svgWin.innerHTML = `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="win-line" />`;
+            }
+
+            showWinModal(winner) {
+                const title = document.getElementById('winner-title');
+                const msg = document.getElementById('winner-message');
+                const btn = this.modal.querySelector('.btn-primary');
+
+                if (winner === 0) {
+                    title.innerText = "DEADLOCK";
+                    title.style.color = "#fff";
+                    msg.innerText = "BERABERE";
+                    btn.style.backgroundColor = "var(--surface-border)";
+                } else if (winner === 1) {
+                    title.innerText = "VICTORY";
+                    title.style.color = "var(--p1-color)";
+                    msg.innerText = this.mode === 'pvp' ? "OYUNCU 1 KAZANDI" : "KAZANDIN!";
+                    btn.style.backgroundColor = "var(--p1-color)";
+                } else {
+                    title.innerText = "DEFEAT";
+                    title.style.color = "var(--p2-color)";
+                    msg.innerText = this.mode === 'pvp' ? "OYUNCU 2 KAZANDI" : "SİSTEM KAZANDI";
+                    btn.style.backgroundColor = "var(--p2-color)";
+                }
+                this.modal.classList.add('active');
+            }
+        }
+
+        const game = new NeonGomoku();
+    </script>
+</body>
+</html>
